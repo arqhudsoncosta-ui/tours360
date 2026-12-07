@@ -331,7 +331,9 @@ def upload_url():
         timeout=15,
     )
     if not r.ok:
-        return jsonify({'error': 'Falha ao preparar upload no Storage.', 'detail': r.text[:200]}), 502
+        print(f'[storage] sign falhou {r.status_code}: {r.text[:300]}', flush=True)
+        return jsonify({'error': 'Falha ao preparar upload no Storage.',
+                        'detail': f'Supabase respondeu {r.status_code}: {r.text[:200]}'}), 502
     signed = r.json().get('url', '')  # ex.: /object/upload/sign/bucket/path?token=...
     return jsonify({
         'mode': 'supabase',

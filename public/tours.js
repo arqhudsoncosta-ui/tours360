@@ -17,7 +17,7 @@ async function uploadRender(file) {
         body: JSON.stringify({ filename: file.name })
     });
     const info = await prep.json();
-    if (!prep.ok) throw new Error(info.error || 'Falha ao preparar upload.');
+    if (!prep.ok) throw new Error((info.error || 'Falha ao preparar upload.') + (info.detail ? '\n' + info.detail : ''));
 
     if (info.mode === 'supabase') {
         const fd = new FormData();
