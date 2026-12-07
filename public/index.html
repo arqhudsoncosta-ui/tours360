@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tours 360°</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { overflow: auto; height: auto; }
+  body { background: var(--cf-gray-100); }
+  .shell { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .shell-top { display:flex; justify-content:space-between; align-items:center; margin-bottom: 24px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:18px; color:var(--cf-dark); }
+  .brand i { font-size:26px; color:var(--cf-red); }
+  .login-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .login-card { background:#fff; border:1px solid var(--cf-border); border-radius:14px; padding:32px; width:100%; max-width:360px; box-shadow:0 8px 28px rgba(0,0,0,.06); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen" class="login-wrap hidden">
+  <form class="login-card" onsubmit="doLogin(event)">
+    <div class="brand" style="margin-bottom:6px"><i class="ti ti-view-360"></i> Tours 360°</div>
+    <p style="font-size:13px;color:var(--cf-gray-500);margin-bottom:20px">Área restrita. Entre para gerenciar seus tours.</p>
+    <div class="form-group mb-12">
+      <label class="field-label">Senha</label>
+      <input type="password" class="form-input" id="login-password" autocomplete="current-password" required autofocus>
+    </div>
+    <div id="login-error" style="color:var(--cf-red);font-size:13px;min-height:18px;margin-bottom:8px"></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center">Entrar</button>
+  </form>
+</div>
+
+<!-- APP -->
+<div id="app-screen" class="hidden">
+  <div class="shell">
+    <div class="shell-top">
+      <div class="brand"><i class="ti ti-view-360"></i> Tours Virtuais 360°</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-primary" onclick="openModalNovoTour()"><i class="ti ti-plus"></i> Novo Tour 360°</button>
+        <button class="btn btn-ghost" onclick="doLogout()"><i class="ti ti-logout"></i> Sair</button>
+      </div>
+    </div>
+    <div id="tours-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:20px;"></div>
+  </div>
+</div>
+
+<!-- Modal: confirmar exclusão -->
+<div class="modal-overlay hidden" id="modal-confirmar-exclusao">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-body" style="text-align:center;padding:32px">
+      <div style="width:56px;height:56px;border-radius:50%;background:rgba(239,68,68,0.1);display:flex;align-items:center;justify-content:center;margin:0 auto 16px">
+        <i class="ti ti-alert-triangle" style="font-size:24px;color:var(--cf-red)"></i>
+      </div>
+      <div style="font-size:18px;font-weight:700;margin-bottom:8px" id="confirm-title">Confirmar Exclusão</div>
+      <div style="color:var(--cf-gray-500);font-size:14px;margin-bottom:24px" id="confirm-message">Esta ação não pode ser desfeita.</div>
+      <div style="display:flex;gap:12px;justify-content:center">
+        <button class="btn btn-ghost" onclick="closeModal('modal-confirmar-exclusao')">Cancelar</button>
+        <button class="btn btn-primary" style="background:var(--cf-red)" id="confirm-action-btn"><i class="ti ti-trash"></i>Excluir</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+<script src="helpers.js"></script>
+<script src="tours.js"></script>
+</body>
+</html>
