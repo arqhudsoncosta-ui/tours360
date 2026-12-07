@@ -135,6 +135,7 @@ async function loadTours() {
 function openModalNovoTour() {
     showDynamicModal('Novo Tour Virtual 360°', [
         { label: 'Título do Projeto / Obra *', name: 'title', type: 'text', value: '' },
+        { label: 'Final do link (opcional, ex: lana-e-ricardo-2510)', name: 'slug', type: 'text', value: '', placeholder: 'deixe em branco para gerar pelo título' },
         { label: 'Nome do Cliente (opcional)', name: 'client_name', type: 'text', value: '' },
         { label: 'WhatsApp para Contato no Tour (opcional)', name: 'whatsapp_contact', type: 'text', value: '', placeholder: 'Ex: 11999998888' },
         { label: 'Descrição do Projeto', name: 'description', type: 'textarea', value: '' }
