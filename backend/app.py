@@ -22,8 +22,8 @@ app = Flask(__name__)
 # ── Configuração ─────────────────────────────────────────────
 db_url = os.environ.get('DATABASE_URL')
 if db_url:
-    if db_url.startswith('postgres://'):
-        db_url = db_url.replace('postgres://', 'postgresql://', 1)
+    # Força o driver psycopg2 (o que está no requirements.txt), seja qual for o prefixo colado
+    db_url = re.sub(r'^postgres(ql)?(\+\w+)?://', 'postgresql+psycopg2://', db_url.strip(), count=1)
     app.config['SQLALCHEMY_DATABASE_URI'] = db_url
     # Serverless + pooler do Supabase: sem pool local
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'poolclass': NullPool}
