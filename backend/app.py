@@ -98,7 +98,7 @@ def status():
 
 @app.before_request
 def _guard_db():
-    if DB_ERROR and request.path.startswith('/api/') and request.path not in ('/api/status', '/api/auth/me'):
+    if DB_ERROR and request.path.startswith('/api/') and request.endpoint not in ('status', 'me'):
         return jsonify({'error': DB_ERROR}), 503
 
 
