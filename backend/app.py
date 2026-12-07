@@ -180,7 +180,7 @@ def create_tour():
     title = (data.get('title') or '').strip()
     if not title:
         return jsonify({'error': 'O título do tour é obrigatório.'}), 400
-    base = _slugify(title)
+    base = _slugify(data.get('slug') or title)
     slug, n = base, 1
     while VirtualTour.query.filter_by(slug=slug).first():
         slug = f'{base}-{n}'
