@@ -42,6 +42,25 @@ SUPABASE_SERVICE_KEY = os.environ.get('SUPABASE_SERVICE_KEY') or ''
 SUPABASE_BUCKET = os.environ.get('SUPABASE_BUCKET', 'tours360')
 ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp'}
 
+# Na Vercel o rewrite entrega o caminho como /api/index.py?__vp=<caminho original>;
+# aqui restauramos o caminho real para o Flask achar as rotas.
+class _RestorePath:
+    def __init__(self, wsgi):
+        self.wsgi = wsgi
+
+    def __call__(self, environ, start_response):
+        from urllib.parse import parse_qsl, urlencode
+        if environ.get('PATH_INFO', '').startswith('/api/index'):
+            pairs = parse_qsl(environ.get('QUERY_STRING', ''), keep_blank_values=True)
+            orig = next((v for k, v in pairs if k == '__vp'), None)
+            if orig is not None:
+                environ['PATH_INFO'] = '/api/' + orig.lstrip('/')
+                environ['QUERY_STRING'] = urlencode([(k, v) for k, v in pairs if k != '__vp'])
+        return self.wsgi(environ, start_response)
+
+
+app.wsgi_app = _RestorePath(app.wsgi_app)
+
 db.init_app(app)
 
 # Não deixa o servidor "morrer" no import: guarda o erro e mostra em /api/status
