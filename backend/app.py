@@ -283,6 +283,14 @@ def delete_scene(scene_id):
     return jsonify({'success': True})
 
 
+def _supabase_headers():
+    # Chaves novas (sb_secret_...) vão só em 'apikey'; a antiga (JWT service_role) também em Authorization.
+    h = {'apikey': SUPABASE_SERVICE_KEY}
+    if SUPABASE_SERVICE_KEY.startswith('eyJ'):
+        h['Authorization'] = f'Bearer {SUPABASE_SERVICE_KEY}'
+    return h
+
+
 # ── Upload de renders ────────────────────────────────────────
 # Produção (Vercel): o navegador envia o arquivo DIRETO ao Supabase Storage
 # com uma URL assinada (renders 360 passam do limite de 4,5 MB da Vercel).
@@ -300,7 +308,7 @@ def upload_url():
     path = f'renders/render_360_{uuid.uuid4().hex[:12]}.{ext}'
     r = requests.post(
         f'{SUPABASE_URL}/storage/v1/object/upload/sign/{SUPABASE_BUCKET}/{path}',
-        headers={'Authorization': f'Bearer {SUPABASE_SERVICE_KEY}', 'apikey': SUPABASE_SERVICE_KEY},
+        headers=_supabase_headers(),
         timeout=15,
     )
     if not r.ok:
