@@ -43,9 +43,17 @@ SUPABASE_BUCKET = os.environ.get('SUPABASE_BUCKET', 'tours360')
 ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp'}
 
 db.init_app(app)
-with app.app_context():
-    if os.environ.get('SKIP_DB_INIT') != '1':
-        db.create_all()
+
+# Não deixa o servidor "morrer" no import: guarda o erro e mostra em /api/status
+DB_ERROR = None
+if os.environ.get('VERCEL') and not os.environ.get('DATABASE_URL'):
+    DB_ERROR = 'DATABASE_URL não configurada na Vercel.'
+elif os.environ.get('SKIP_DB_INIT') != '1':
+    try:
+        with app.app_context():
+            db.create_all()
+    except Exception as e:  # noqa: BLE001
+        DB_ERROR = f'Falha ao conectar no banco: {type(e).__name__}'
 
 
 # ── Auth (senha única de administrador) ──────────────────────
@@ -82,7 +90,16 @@ def me():
 
 @app.route('/api/status')
 def status():
-    return jsonify({'ok': True})
+    # Diagnóstico sem expor valores: só diz o que está configurado
+    missing = [k for k in ('DATABASE_URL', 'ADMIN_PASSWORD', 'SECRET_KEY',
+                           'SUPABASE_URL', 'SUPABASE_SERVICE_KEY') if not os.environ.get(k)]
+    return jsonify({'ok': DB_ERROR is None and not missing, 'db_error': DB_ERROR, 'missing_env': missing})
+
+
+@app.before_request
+def _guard_db():
+    if DB_ERROR and request.path.startswith('/api/') and request.path not in ('/api/status', '/api/auth/me'):
+        return jsonify({'error': DB_ERROR}), 503
 
 
 # ── Helpers ──────────────────────────────────────────────────

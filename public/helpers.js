@@ -67,11 +67,29 @@ function confirmarExclusao(titulo, msg, callback, btnLabel = 'Excluir', btnColor
 
 // ── Sessão ──
 async function checkAuth() {
-    const r = await fetch('/api/auth/me');
-    const { authenticated } = await r.json();
+    let authenticated = false;
+    try {
+        const r = await fetch('/api/auth/me');
+        authenticated = (await r.json()).authenticated;
+    } catch (e) { /* servidor fora: mostra a tela de login + diagnóstico */ }
     document.getElementById('login-screen').classList.toggle('hidden', authenticated);
     document.getElementById('app-screen').classList.toggle('hidden', !authenticated);
-    if (authenticated) loadTours();
+    if (authenticated) loadTours(); else showStatusWarning();
+}
+
+async function showStatusWarning() {
+    const box = document.getElementById('status-warning');
+    try {
+        const st = await (await fetch('/api/status')).json();
+        const msgs = [];
+        if (st.db_error) msgs.push(st.db_error);
+        if (st.missing_env && st.missing_env.length) msgs.push('Variáveis faltando na Vercel: ' + st.missing_env.join(', '));
+        box.textContent = msgs.join(' — ');
+        box.classList.toggle('hidden', msgs.length === 0);
+    } catch (e) {
+        box.textContent = 'Servidor não respondeu. Veja os logs na Vercel.';
+        box.classList.remove('hidden');
+    }
 }
 
 async function doLogin(ev) {
