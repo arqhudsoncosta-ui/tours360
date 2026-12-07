@@ -107,12 +107,21 @@ def me():
     return jsonify({'authenticated': is_admin()})
 
 
+def _public_base_url():
+    # Endereço público dos links dos tours: PUBLIC_BASE_URL, ou o domínio de produção da Vercel
+    base = (os.environ.get('PUBLIC_BASE_URL') or '').strip().rstrip('/')
+    if not base and os.environ.get('VERCEL_PROJECT_PRODUCTION_URL'):
+        base = 'https://' + os.environ['VERCEL_PROJECT_PRODUCTION_URL'].strip()
+    return base
+
+
 @app.route('/api/status')
 def status():
     # Diagnóstico sem expor valores: só diz o que está configurado
     missing = [k for k in ('DATABASE_URL', 'ADMIN_PASSWORD', 'SECRET_KEY',
                            'SUPABASE_URL', 'SUPABASE_SERVICE_KEY') if not os.environ.get(k)]
-    return jsonify({'ok': DB_ERROR is None and not missing, 'db_error': DB_ERROR, 'missing_env': missing})
+    return jsonify({'ok': DB_ERROR is None and not missing, 'db_error': DB_ERROR, 'missing_env': missing,
+                    'public_base_url': _public_base_url()})
 
 
 @app.before_request

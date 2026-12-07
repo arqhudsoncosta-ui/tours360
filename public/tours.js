@@ -3,6 +3,10 @@
  * Estilo Panoraven com links públicos, hotspots de navegação e carrossel de ambientes.
  */
 
+// Endereço público dos links (vem do servidor; se não vier, usa o endereço atual)
+let PUBLIC_BASE = window.location.origin;
+const PUBLIC_BASE_READY = fetch('/api/status').then(r => r.json()).then(st => { if (st.public_base_url) PUBLIC_BASE = st.public_base_url; }).catch(() => {});
+
 let _currentEditingTour = null;
 let _currentEditingScene = null;
 
@@ -40,6 +44,7 @@ async function uploadRender(file) {
 // ══════════════════════════════════════════════════════════════
 
 async function loadTours() {
+    await PUBLIC_BASE_READY;
     const grid = document.getElementById('tours-grid');
     if (!grid) return;
 
@@ -67,7 +72,7 @@ async function loadTours() {
         }
 
         grid.innerHTML = tours.map(t => {
-            const publicUrl = `${window.location.origin}/tour.html?id=${t.slug}`;
+            const publicUrl = `${PUBLIC_BASE}/tour.html?id=${t.slug}`;
             const scenesBadge = t.scenes_count === 1 ? '1 ambiente' : `${t.scenes_count} ambientes`;
             const viewsBadge = t.views_count === 1 ? '1 visualização' : `${t.views_count} visualizações`;
 
@@ -188,6 +193,7 @@ function copiarLinkPublico(url) {
 // ══════════════════════════════════════════════════════════════
 
 async function openTourEditor(tourId) {
+    await PUBLIC_BASE_READY;
     try {
         const res = await fetch(`/api/tours/${tourId}`);
         if (!res.ok) throw new Error('Falha ao buscar detalhes do tour.');
@@ -209,7 +215,7 @@ function renderTourEditorModal(tour) {
     overlay.style.zIndex = '9998';
 
     const scenes = tour.scenes || [];
-    const publicUrl = `${window.location.origin}/tour.html?id=${tour.slug}`;
+    const publicUrl = `${PUBLIC_BASE}/tour.html?id=${tour.slug}`;
 
     const scenesListHtml = scenes.length === 0 
         ? '<div style="text-align:center; padding:30px; color:var(--cf-gray-500); background:var(--cf-gray-50); border-radius:8px; border:1px dashed var(--cf-border);">Nenhum ambiente adicionado ainda. Clique em "Adicionar Ambiente" para começar.</div>'
