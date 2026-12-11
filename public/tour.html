@@ -741,7 +741,7 @@
       const scenesConfig = {};
       scenes.forEach(s => {
         const hs = (s.hotspots || []).map(h => ({
-          pitch: EYE_LEVEL_PITCH, // sempre na altura do olho (horizonte), não importa onde foi clicado
+          pitch: h.custom_pitch ? (Number(h.pitch) || 0) : EYE_LEVEL_PITCH, // altura definida pelo usuário; senão, altura do olho
           yaw: h.yaw,
           createTooltipFunc: customHotspotRenderer,
           createTooltipArgs: {
