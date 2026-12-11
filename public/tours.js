@@ -17,11 +17,30 @@ let _currentEditingScene = null;
 // UPLOAD DO RENDER (Supabase Storage em produção; disco local em dev)
 // ══════════════════════════════════════════════════════════════
 
-async function uploadRender(file) {
+// Gera uma miniatura leve (JPEG ~640px) no próprio navegador, para o cartão de pré-visualização
+// e para o carrossel não carregarem a imagem 360 inteira (que pode ter dezenas de MB).
+async function gerarMiniatura(file, largura = 640) {
+    try {
+        const bmp = await createImageBitmap(file);
+        const w = Math.min(largura, bmp.width);
+        const h = Math.round(bmp.height * (w / bmp.width));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+        bmp.close && bmp.close();
+        return await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.8));
+    } catch (e) {
+        console.warn('Não foi possível gerar miniatura:', e);
+        return null;
+    }
+}
+
+// Envia um arquivo e devolve a URL pública dele
+async function enviarArquivo(file, nome) {
     const prep = await fetch('/api/tours/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: file.name })
+        body: JSON.stringify({ filename: nome })
     });
     const info = await prep.json();
     if (!prep.ok) throw new Error((info.error || 'Falha ao preparar upload.') + (info.detail ? '\n' + info.detail : ''));
@@ -36,10 +55,21 @@ async function uploadRender(file) {
     }
 
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', file, nome);
     const up = await fetch('/api/tours/upload', { method: 'POST', body: fd });
     if (!up.ok) throw new Error('Falha no upload da imagem.');
     return (await up.json()).url;
+}
+
+// Envia o render 360 e a miniatura; devolve { url, thumb }
+async function uploadRender(file) {
+    const url = await enviarArquivo(file, file.name);
+    let thumb = url;
+    const mini = await gerarMiniatura(file);
+    if (mini) {
+        try { thumb = await enviarArquivo(mini, 'miniatura.jpg'); } catch (e) { console.warn('Miniatura não enviada:', e); }
+    }
+    return { url, thumb };
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -359,6 +389,7 @@ async function salvarNovoAmbiente(tourId) {
     const name = document.getElementById('scene-name-input').value.trim();
     const fileInput = document.getElementById('scene-file-input');
     let imageUrl = document.getElementById('scene-url-input').value.trim();
+    let thumbUrl = '';
     const progress = document.getElementById('scene-upload-progress');
     const btnSave = document.getElementById('btn-save-scene');
 
@@ -378,7 +409,9 @@ async function salvarNovoAmbiente(tourId) {
     try {
         // Se houver arquivo para upload
         if (fileInput.files[0]) {
-            imageUrl = await uploadRender(fileInput.files[0]);
+            const up = await uploadRender(fileInput.files[0]);
+            imageUrl = up.url;
+            thumbUrl = up.thumb;
         }
 
         // Cria a cena no tour
@@ -387,7 +420,8 @@ async function salvarNovoAmbiente(tourId) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 name: name,
-                image_url: imageUrl
+                image_url: imageUrl,
+                thumbnail_url: thumbUrl || imageUrl
             })
         });
 

@@ -232,15 +232,15 @@
 
     .hotspot-tooltip {
       position: absolute;
-      bottom: calc(100% + 10px);
+      bottom: calc(100% + 12px);
       left: 50%;
       transform: translateX(-50%) translateY(6px);
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.18);
       padding: 6px 14px;
-      border-radius: 8px;
+      border-radius: 10px;
       font-size: 13px;
       font-weight: 600;
       color: #ffffff;
@@ -249,7 +249,26 @@
       opacity: 0;
       transition: all 0.2s ease;
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      text-align: center;
     }
+
+    /* Cartão com pré-visualização do ambiente de destino */
+    .hotspot-tooltip.has-preview { padding: 6px; }
+    .hotspot-preview {
+      width: 208px;
+      height: 117px;
+      border-radius: 7px;
+      overflow: hidden;
+      background: #0f172a;
+      margin-bottom: 6px;
+    }
+    .hotspot-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hotspot-tooltip-text { padding: 0 6px 2px; max-width: 208px; overflow: hidden; text-overflow: ellipsis; }
 
     .hotspot-tooltip::after {
       content: '';
@@ -566,6 +585,9 @@
       <button class="btn-control" id="btn-autorotate" title="Rotação Automática">
         <svg viewBox="0 0 24 24"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
       </button>
+      <button class="btn-control" id="btn-video" title="Modo vídeo: percorre os ambientes automaticamente">
+        <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      </button>
       <button class="btn-control" id="btn-gyro" title="Giroscópio / VR (Celular)">
         <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
       </button>
@@ -607,6 +629,14 @@
     let tourData = null;
     let currentSceneId = null;
     let autoRotateSpeed = 0;
+    // Modo vídeo: giro 1,5x mais rápido que o giro automático normal (2°/s -> 3°/s)
+    const AUTO_ROTATE_SPEED = -2;
+    const VIDEO_ROTATE_SPEED = AUTO_ROTATE_SPEED * 1.5;
+    const VIDEO_DEG_PER_SCENE = 180; // quanto gira em cada ambiente antes de passar ao próximo
+    let videoMode = false;
+    let videoTimer = null;
+    let videoLastYaw = 0;
+    let videoTurned = 0;
     let gyroActive = false;
 
     // Hotspot Renderer customizado com tooltip e pulso elegante
@@ -622,8 +652,31 @@
       
       const tooltip = document.createElement('div');
       tooltip.className = 'hotspot-tooltip';
-      tooltip.innerText = args.text || 'Ir para o próximo ambiente';
-      
+
+      // Cartão: miniatura do ambiente de destino + nome
+      const destino = (tourData && tourData.scenes || []).find(sc => sc.id == args.targetSceneId);
+      if (destino) {
+        tooltip.classList.add('has-preview');
+        const box = document.createElement('div');
+        box.className = 'hotspot-preview';
+        const img = document.createElement('img');
+        img.alt = destino.name;
+        // posiciona o recorte na direção em que a pessoa olharia ao chegar
+        const x = (((destino.default_yaw || 0) + 180) % 360 + 360) % 360 / 360 * 100;
+        img.style.objectPosition = x + '% 50%';
+        box.appendChild(img);
+        tooltip.appendChild(box);
+        // carrega a miniatura só na primeira vez que passa o mouse
+        hotSpotDiv.addEventListener('mouseenter', () => {
+          if (!img.src) img.src = destino.thumbnail_url || destino.image_url;
+        }, { once: true });
+      }
+      const label = document.createElement('div');
+      label.className = 'hotspot-tooltip-text';
+      const textoGenerico = !args.text || /próximo (cômodo|ambiente)/i.test(args.text);
+      label.innerText = (destino && textoGenerico) ? destino.name : (args.text || 'Ir para o próximo ambiente');
+      tooltip.appendChild(label);
+
       hotSpotDiv.appendChild(pulse);
       hotSpotDiv.appendChild(inner);
       hotSpotDiv.appendChild(tooltip);
@@ -730,6 +783,7 @@
         document.getElementById('loading-screen').classList.add('hidden');
         document.getElementById('fade-overlay').classList.remove('active');
         updateCurrentSceneUI(currentSceneId);
+        if (videoMode) beginVideoScene();
       });
 
       setupEventListeners();
@@ -784,12 +838,58 @@
       });
     }
 
+
+    // ── Modo vídeo ─────────────────────────────────────────────
+    function beginVideoScene() {
+      videoLastYaw = viewer.getYaw();
+      videoTurned = 0;
+      viewer.startAutoRotate(VIDEO_ROTATE_SPEED);
+    }
+
+    function startVideoMode() {
+      const scenes = tourData.scenes || [];
+      if (scenes.length === 0) return;
+      // desliga o giro automático comum
+      autoRotateSpeed = 0;
+      document.getElementById('btn-autorotate').classList.remove('active');
+      videoMode = true;
+      document.getElementById('btn-video').classList.add('active');
+      beginVideoScene();
+      clearInterval(videoTimer);
+      videoTimer = setInterval(() => {
+        if (!videoMode || !viewer) return;
+        const y = viewer.getYaw();
+        let d = Math.abs(y - videoLastYaw);
+        if (d > 180) d = 360 - d; // passou pelo 180/-180
+        videoLastYaw = y;
+        videoTurned += d;
+        // se o giro foi interrompido (ex.: Pannellum parou), retoma
+        if (videoTurned >= VIDEO_DEG_PER_SCENE) {
+          videoTurned = -Infinity; // evita disparar duas vezes durante a transição
+          const idx = scenes.findIndex(sc => sc.id == currentSceneId);
+          const next = scenes[(idx + 1) % scenes.length];
+          if (scenes.length === 1) { videoTurned = 0; return; }
+          switchScene(next.id);
+        }
+      }, 200);
+    }
+
+    function stopVideoMode() {
+      if (!videoMode) return;
+      videoMode = false;
+      clearInterval(videoTimer);
+      videoTimer = null;
+      document.getElementById('btn-video').classList.remove('active');
+      if (viewer) viewer.stopAutoRotate();
+    }
+
     function setupEventListeners() {
       // Auto-Rotate
       const btnRotate = document.getElementById('btn-autorotate');
       btnRotate.addEventListener('click', () => {
+        stopVideoMode();
         if (autoRotateSpeed === 0) {
-          autoRotateSpeed = -2;
+          autoRotateSpeed = AUTO_ROTATE_SPEED;
           viewer.startAutoRotate(autoRotateSpeed);
           btnRotate.classList.add('active');
         } else {
@@ -798,6 +898,16 @@
           btnRotate.classList.remove('active');
         }
       });
+
+      // Modo vídeo
+      document.getElementById('btn-video').addEventListener('click', () => {
+        if (videoMode) stopVideoMode(); else startVideoMode();
+      });
+      // Qualquer toque/arraste no panorama ou clique em miniatura assume o controle
+      const pano = document.getElementById('panorama');
+      ['mousedown', 'touchstart', 'wheel'].forEach(ev =>
+        pano.addEventListener(ev, () => stopVideoMode(), { capture: true, passive: true }));
+      document.getElementById('scenes-carousel').addEventListener('click', () => stopVideoMode(), true);
 
       // Giroscópio / VR (DeviceOrientation)
       const btnGyro = document.getElementById('btn-gyro');
