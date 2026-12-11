@@ -7,6 +7,9 @@
 let PUBLIC_BASE = window.location.origin;
 const PUBLIC_BASE_READY = fetch('/api/status').then(r => r.json()).then(st => { if (st.public_base_url) PUBLIC_BASE = st.public_base_url; }).catch(() => {});
 
+// Os ícones de passagem ficam sempre na altura do olho (0° = horizonte); só o giro (yaw) é escolhido
+const EYE_LEVEL_PITCH = 0;
+
 let _currentEditingTour = null;
 let _currentEditingScene = null;
 
@@ -589,7 +592,7 @@ function initVisualEditorPanorama(scene, otherScenes) {
     // Prepara hotspots existentes
     const initialHotSpots = _editorHotspots.map(h => ({
         id: h.id,
-        pitch: h.pitch,
+        pitch: EYE_LEVEL_PITCH,
         yaw: h.yaw,
         createTooltipFunc: createEditorHotspotDom,
         createTooltipArgs: {
@@ -679,7 +682,7 @@ function onEditorPanoramaClick(e) {
     const coords = _editorViewer.mouseEventToCoords(e);
     if (!coords || !Array.isArray(coords)) return;
 
-    const pitch = coords[0];
+    const pitch = EYE_LEVEL_PITCH;   // ignora a altura clicada: o ícone fica na altura do olho
     const yaw = coords[1];
     _pendingCoords = { pitch, yaw };
 
@@ -700,7 +703,7 @@ function onEditorPanoramaClick(e) {
     // Exibe popover para preencher nome e destino
     const popover = document.getElementById('visual-editor-popover');
     if (popover) {
-        document.getElementById('pop-coords-badge').innerText = `P: ${pitch.toFixed(1)}° | Y: ${yaw.toFixed(1)}°`;
+        document.getElementById('pop-coords-badge').innerText = `Altura do olho | Y: ${yaw.toFixed(1)}°`;
         onTargetSceneChange();
         popover.style.display = 'block';
     }
@@ -734,7 +737,7 @@ function confirmarNovoHotspotVisual() {
         id: 'hs_' + Date.now(),
         target_scene_id: targetId,
         text: label || `Ir para ${getSceneNameById(targetId)}`,
-        pitch: _pendingCoords.pitch,
+        pitch: EYE_LEVEL_PITCH,
         yaw: _pendingCoords.yaw
     };
 
@@ -820,9 +823,9 @@ function renderVisualEditorSidebar() {
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--cf-gray-100); padding-top:6px; margin-top:6px;">
                     <span style="font-size:10px; font-family:monospace; color:var(--cf-gray-500);">
-                        P: ${Number(h.pitch).toFixed(1)}° | Y: ${Number(h.yaw).toFixed(1)}°
+                        Altura do olho | Y: ${Number(h.yaw).toFixed(1)}°
                     </span>
-                    <button class="btn btn-sm btn-ghost" onclick="mirarCameraNoHotspot(${h.pitch}, ${h.yaw})" title="Mirar câmera no ponto" style="font-size:11px; padding:2px 6px; height:24px;">
+                    <button class="btn btn-sm btn-ghost" onclick="mirarCameraNoHotspot(${EYE_LEVEL_PITCH}, ${h.yaw})" title="Mirar câmera no ponto" style="font-size:11px; padding:2px 6px; height:24px;">
                         <i class="ti ti-eye"></i> Mirar Câmera
                     </button>
                 </div>
